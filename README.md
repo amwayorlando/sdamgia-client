@@ -1,93 +1,76 @@
 # sdamgia-client
 
-Self-validating Python client for [sdamgia.ru](https://sdamgia.ru)
-(РешуОГЭ / РешуЕГЭ) — the Russian exam-preparation platform. Discovery plus a
-**correct, self-validating content parser** for all subjects and both exams.
+Клиент для [sdamgia.ru](https://sdamgia.ru) («РешуОГЭ» / «РешуЕГЭ») с **корректным и самопроверяющимся разбором контента**. Работает со всеми предметами и обоими экзаменами.
 
-## Why this exists
+[English](README.en.md) · MIT License
 
-The existing `oge-sdamgia-api` library is a good discovery layer but its
-`get_problem()` is broken for real content:
+## Зачем это нужно
 
-- Applied tasks (math tasks 1-5) have TWO condition blocks (shared scenario +
-  per-task question). The old parser reads block[1] as the *solution* — so the
-  question ends up in the wrong field and the real solution is dropped.
-- No validation anywhere — corrupted parses are returned silently.
-- Tables, malformed nested `<p>` markup, and relative figure URLs are all
-  mishandled.
+Существующая библиотека `oge-sdamgia-api` хороша для навигации, но её `get_problem()` ломает реальный контент:
 
-This package fixes the parser, validates every parse, and ships a frozen
-self-test so a future sdamgia HTML change breaks loudly instead of corrupting
-a bank silently.
+- У прикладных задач (математика, задания 1–5) ДВА блока условия: общий сценарий + вопрос конкретного задания. Старый парсер принимает второй блок за *решение* — вопрос попадает не в то поле, а настоящее решение теряется.
+- Никакой валидации — битые разборы возвращаются молча.
+- Таблицы, некорректная вложенность тегов `<p>` и относительные адреса рисунков обрабатываются неправильно.
 
-## Install
+Эта библиотека исправляет парсер, проверяет каждый разбор и содержит замороженный самотест: если sdamgia изменит HTML, тест громко сломается, а не молча испортит базу.
+
+## Установка
 
 ```bash
 pip install sdamgia-client
 ```
 
-## Usage
+## Использование
 
 ```python
 from sdamgia_client import SdamgiaClient, Subject, ExamType
 
 client = SdamgiaClient(rps=2.5)
 
-# Content — correct + validated
+# Контент — корректный и проверенный
 p = client.get_problem("408182", Subject.MATH, ExamType.OGE)
 p.condition, p.scenario, p.answer, p.solution
-p.images            # figures/formulas with kind
-p.solution_images   # explainer images (formula steps, geometry figures)
+p.images            # рисунки и формулы с типом (figure/formula)
+p.solution_images   # изображения решения (шаги, чертежи)
 
-# Discovery
-cat = client.get_catalog(Subject.MATH, ExamType.OGE)       # topics 1:1 to exam tasks
+# Навигация
+cat = client.get_catalog(Subject.MATH, ExamType.OGE)   # темы 1:1 к заданиям экзамена
 ids = client.get_category_problems("15", Subject.MATH, ExamType.OGE)
-vs  = client.list_variants(Subject.MATH, ExamType.OGE)     # real past-exam variants
+vs  = client.list_variants(Subject.MATH, ExamType.OGE) # реальные варианты прошлых лет
 var = client.get_variant(vs[0].id, Subject.MATH, ExamType.OGE)
 ```
 
-All subjects work (`Subject.RUS`, `Subject.PHYS`, ...) for both `ExamType.OGE`
-and `ExamType.EGE` — the base URL is built from the enums.
+Работают все предметы (`Subject.RUS`, `Subject.PHYS`, …) для обоих экзаменов (`ExamType.OGE`, `ExamType.EGE`) — адрес сайта строится из значений перечислений.
 
-## Validation
+## Валидация
 
-`get_problem()` validates every parse and raises `SdamgiaValidationError`
-on bad content (condition empty / suspiciously long, answer missing for
-Part 1, non-numeric topic, relative image URLs, figures present in HTML but
-not captured). Problems are never returned corrupted silently.
+`get_problem()` проверяет каждый разбор и при плохом контенте бросает `SdamgiaValidationError` (пустое или подозрительно длинное условие, отсутствующий ответ для части 1, нечисловой номер задания, относительные адреса изображений, рисунки в HTML, не попавшие в список). Битые задачи не возвращаются молча.
 
-Topics on older ФИПИ pages have no `Тип N` marker; pass `topic_hint` to
-inherit the task number:
+У старых задач из банка ФИПИ на странице нет пометки «Тип N»; передайте `topic_hint`, чтобы унаследовать номер задания:
 
 ```python
 p = client.get_problem("137272", Subject.MATH, ExamType.OGE, topic_hint="2")
 ```
 
-## Self-test
+## Самотест
 
 ```bash
 sdamgia-selftest
-# or
+# или
 python -m sdamgia_client.selftest
 ```
 
-Fetches a frozen set of known-good problems and asserts the invariants
-(including that a scenario family shares byte-identical scenario text and
-that tables render as rows). Run before any big crawl.
+Загружает замороженный набор заведомо корректных задач и проверяет инварианты (в том числе то, что у членов одного сценария текст сценария совпадает байт-в-байт и что таблицы превращаются в строки). Запускайте перед большим обходом.
 
-## Politeness
+## Вежливость к сайту
 
-- Rate-limited (default 2.5 rps), retries with backoff, 429 honors
-  `Retry-After`, a dead gateway fails fast instead of hanging forever.
-- The rate limiter is thread-safe; create one client per thread for parallel
-  crawls (httpx.Client is not thread-safe).
+- Ограничение частоты запросов (по умолчанию 2.5 rps), повторы с экспоненциальной паузой, 429 учитывает `Retry-After`, при отвале сети запрос быстро падает по таймауту, а не виснет навсегда.
+- Ограничитель потокобезопасен; для параллельного обхода создавайте по одному клиенту на поток (`httpx.Client` не потокобезопасен).
 
-## Notes
+## Примечания
 
-- Content is scraped from the public site (robots.txt unrestricted). The
-  discovery parsers are ported from the MIT-licensed `oge-sdamgia-api`
-  (princeofscale fork); the content parser and validation are original.
+- Контент берётся с публичного сайта (robots.txt без ограничений). Парсеры навигации перенесены из MIT-библиотеки `oge-sdamgia-api` (форк princeofscale); парсер контента и валидация написаны с нуля.
 
-## License
+## Лицензия
 
 MIT
