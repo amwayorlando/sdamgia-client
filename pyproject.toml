@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sdamgia-client"
+version = "0.1.0"
+description = "Self-validating client for sdamgia.ru (РешуОГЭ / РешуЕГЭ): discovery + correct content parsing for all subjects."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Tommy" }]
+keywords = ["sdamgia", "reshuoge", "oge", "ege", "math", "exam", "scraper"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "httpx>=0.24",
+    "beautifulsoup4>=4.11",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+sdamgia-selftest = "sdamgia_client.selftest:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
