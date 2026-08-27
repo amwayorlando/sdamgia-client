@@ -8,19 +8,21 @@ Self-validating Python client for [sdamgia.ru](https://sdamgia.ru)
 
 ## Why this exists
 
-The existing `oge-sdamgia-api` library is a good discovery layer but its
-`get_problem()` is broken for real content:
+Scraping sdamgia.ru for real exam content is harder than it looks. The
+slippery parts:
 
-- Applied tasks (math tasks 1-5) have TWO condition blocks (shared scenario +
-  per-task question). The old parser reads block[1] as the *solution* — so the
-  question ends up in the wrong field and the real solution is dropped.
-- No validation anywhere — corrupted parses are returned silently.
+- Applied tasks (e.g. math tasks 1-5) have TWO condition blocks: a shared
+  scenario plus the per-task question. A naive parser reads the second block
+  as the *solution* — the question ends up in the wrong field and the real
+  solution is lost.
+- No validation in typical approaches — corrupted parses are returned
+  silently.
 - Tables, malformed nested `<p>` markup, and relative figure URLs are all
-  mishandled.
+  easy to mangle.
 
-This package fixes the parser, validates every parse, and ships a frozen
-self-test so a future sdamgia HTML change breaks loudly instead of corrupting
-a bank silently.
+This client fixes the parser, validates every parse, and ships a frozen
+self-test so a future sdamgia HTML change breaks loudly instead of silently
+corrupting a question bank.
 
 ## Install
 
@@ -87,7 +89,7 @@ that tables render as rows). Run before any big crawl.
 ## Notes
 
 - Content is scraped from the public site (robots.txt unrestricted). The
-  discovery parsers are ported from the MIT-licensed `oge-sdamgia-api`
+  discovery parsers are adapted from the MIT-licensed `oge-sdamgia-api`
   (princeofscale fork); the content parser and validation are original.
 
 ## License
